@@ -1,0 +1,9 @@
+# Paths on the computer that runs the workflow (forward slashes work on Windows).
+# clock_paper: read only. Raw data and the upstream R code (analysis_v2) are copied into the run directory and
+#              checked by SHA-256 before and after the run; nothing in clock_paper is written.
+# run_directory: a new, empty folder for every output (about 25 GB). Delete it to start again from scratch.
+clock_paper: "C:/Users/onur/Desktop/clock-paper"
+run_directory: "C:/Users/onur/Desktop/breast_dnam_run"
+rscript: "C:/Program Files/R/R-4.6.1/bin/Rscript.exe"
+r_user_library: "C:/Users/onur/AppData/Local/R/win-library/4.6"
+threads: 4

@@ -1,0 +1,11 @@
+results_quick/
+results/*.rds
+*.log
+.Rhistory
+.RData
+.Rproj.user/
+.snakemake/
+workflow/.snakemake/
+__pycache__/
+demo_out/
+.venv/

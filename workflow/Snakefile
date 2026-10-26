@@ -1,0 +1,121 @@
+# From the public raw data to every table and figure of the paper, with checks against the repository copies.
+#   stage_inputs -> reference -> B1 -> B2 -> B3 -> B4 -> B5           (original analysis_v2 R code, on copies)
+#   gse_lp                                                             (GSE287331 Horvath LP of all samples)
+#   make_data -> paper_tests -> paper_results -> compare -> report     (data/, results/, workflow_report.md)
+# Run from this folder (see README.md):  python -m snakemake --cores 4 --force-use-threads
+import sys
+from pathlib import Path
+
+configfile: workflow.source_path("config.yaml")
+sys.path.insert(0, str(Path(workflow.basedir) / "scripts"))
+import upstream as up
+
+C = up.resolve(config, Path(workflow.basedir))
+RUN, REPO = C["run"], C["repo"]
+A, P = f"{RUN}/analysis_v2", f"{RUN}/paper"
+S = Path(workflow.basedir).as_posix() + "/scripts"
+DATA = ["tcga_brca_horvath.csv", "gse287331_horvath.csv", "gse287331_preprocessing.csv", "multiclock_scores.csv",
+        "multiclock_coverage.csv"]
+EXPECTED = "none"                                               # files allowed to differ from the repository
+CODE = [p.as_posix() for d in ("R", "analysis", "tests", "example") for p in sorted((Path(REPO) / d).glob("*")) if p.is_file()]
+
+
+def R(script, *args, cwd=RUN, log):
+    up.run_cmd(C, [C["rscript"], script, *args], cwd, log)
+
+
+rule all:
+    input: f"{RUN}/report/workflow_report.md"
+
+rule r_packages:
+    input: f"{S}/r_packages.R"
+    output: f"{RUN}/report/r_packages.csv"
+    run:
+        R(input[0], f"{RUN}/R_lib", output[0], log=f"{RUN}/logs/r_packages.log")
+
+rule stage_inputs:
+    input: up.source_inputs(C), rules.r_packages.output
+    output: f"{RUN}/markers/staged.json"
+    run:
+        up.stage(C, output[0])
+
+rule reference:
+    input: rules.stage_inputs.output
+    output: f"{A}/reference_run_v2/reference_values.csv"
+    run:
+        up.run_stage("reference", C)
+
+rule B1:
+    input: rules.reference.output
+    output: f"{A}/B1_v2/results_v2/GSE69914_Horvath_scores_v2.csv"
+    run:
+        up.run_stage("B1", C)
+
+rule B2:
+    input: rules.B1.output
+    output: f"{A}/B2_v2/results_v2/TCGA_joined_sample_covariates_v2.csv"
+    run:
+        up.run_stage("B2", C)
+
+rule B3:
+    input: rules.B2.output
+    output: f"{A}/B3_v2/results_v2/B3_Horvath_scores_v2.csv"
+    threads: C["threads"]
+    run:
+        up.run_stage("B3", C)
+
+rule B4:
+    input: rules.B3.output
+    output: f"{A}/B4_v2/results_v2/TCGA_analysis_scores_v2.csv", f"{A}/B4_v2/results_v2/GSE_analysis_scores_v2.csv",
+            f"{A}/B4_v2/results_v2/clock_coverage_summary_v2.csv"
+    run:
+        up.run_stage("B4", C)
+
+rule B5:
+    input: rules.B4.output
+    output: f"{A}/B5_v2/results_v2/TCGA_B5_joined_covariates_v2.csv"
+    run:
+        up.run_stage("B5", C)
+
+rule gse_lp:
+    input: rules.stage_inputs.output, script=f"{S}/gse_lp.R"
+    output: f"{RUN}/derived/gse287331_horvath.csv"
+    run:
+        R(input.script, f"{RUN}/gse_lp/GSE287331_clock_CpGs.csv", f"{RUN}/gse_lp/GSE287331_meta.csv.gz",
+            f"{A}/reference_package_v2/data", output[0], log=f"{RUN}/logs/gse_lp.log")
+
+rule make_data:
+    input: rules.B2.output, rules.B3.output, rules.B4.output, rules.B5.output, lp=rules.gse_lp.output,
+           script=f"{S}/make_data.R"
+    output: [f"{P}/data/{f}" for f in DATA]
+    run:
+        R(input.script, A, input.lp[0], f"{P}/data", log=f"{RUN}/logs/make_data.log")
+
+rule paper_tests:
+    input: CODE, f"{REPO}/run_all.R", rules.make_data.output
+    output: f"{RUN}/logs/tests.log"
+    run:
+        import shutil
+        for f in CODE + [f"{REPO}/run_all.R"]:
+            dst = Path(P) / Path(f).relative_to(REPO); dst.parent.mkdir(parents=True, exist_ok=True); shutil.copy2(f, dst)
+        R("tests/test_model.R", cwd=P, log=output[0])
+
+rule paper_results:
+    input: rules.paper_tests.output
+    output: f"{P}/results/sessionInfo.txt"
+    run:
+        R("run_all.R", cwd=P, log=f"{RUN}/logs/run_all.log")
+
+rule compare:
+    input: rules.paper_results.output, script=f"{S}/compare.R"
+    output: data=f"{RUN}/report/data_check.csv", results=f"{RUN}/report/results_check.csv"
+    run:
+        R(input.script, f"{P}/data", f"{REPO}/data", output.data, EXPECTED, log=f"{RUN}/logs/compare_data.log")
+        R(input.script, f"{P}/results", f"{REPO}/results", output.results, EXPECTED, log=f"{RUN}/logs/compare_results.log")
+
+rule report:
+    input: rules.compare.output, packages=rules.r_packages.output
+    output: f"{RUN}/report/workflow_report.md"
+    run:
+        up.report(C, output[0], input[0], input[1], input.packages[0],
+                  {"tests": f"{RUN}/logs/tests.log", "run_all": f"{RUN}/logs/run_all.log"})

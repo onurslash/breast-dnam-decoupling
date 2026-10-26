@@ -1,0 +1,59 @@
+# Quick demo of the paired mixture location-scale model: simulate data with known parameters, fit the model, check
+# parameter recovery over replicate data sets and write a self-contained HTML report (demo_out/report.html).
+# Needs R (with data.table) and Snakemake; under a minute with 4 cores. From the repository root:
+#   python -m snakemake -s demo/Snakefile --cores 4
+import subprocess, sys
+from pathlib import Path
+
+configfile: workflow.source_path("config.yaml")
+ROOT = Path(workflow.basedir).resolve().parent.as_posix()               # R/ and demo/ are sourced from here
+OUT = config["out"] if Path(config["out"]).is_absolute() else f"{ROOT}/{config['out']}"
+REPS = range(1, int(config["replicates"]) + 1)
+sys.path.insert(0, str(Path(workflow.basedir) / "scripts"))
+import report
+
+
+def R(script, *args, log):
+    Path(log).parent.mkdir(parents=True, exist_ok=True)
+    with open(log, "w", encoding="utf-8") as f:
+        subprocess.run([config["rscript"], f"demo/scripts/{script}", *map(str, args)], cwd=ROOT, stdout=f, stderr=subprocess.STDOUT, check=True)
+
+
+rule all:
+    input: f"{OUT}/report.html"
+
+rule simulate:
+    output: data=f"{OUT}/data/simulated.csv", truth=f"{OUT}/data/truth.csv"
+    run:
+        R("simulate.R", output.data, output.truth, config["women"], config["seed"], log=f"{OUT}/logs/simulate.log")
+
+rule fit:
+    input: data=rules.simulate.output.data, truth=rules.simulate.output.truth
+    output: f"{OUT}/results/estimates.csv"
+    run:
+        R("fit.R", input.data, input.truth, output[0], config["bootstrap"], config["seed"], log=f"{OUT}/logs/fit.log")
+
+rule replicate:
+    output: f"{OUT}/recovery/rep{{rep}}.csv"
+    run:
+        R("replicate.R", output[0], config["women"], int(config["seed"]) + int(wildcards.rep), log=f"{OUT}/logs/rep{wildcards.rep}.log")
+
+rule recovery:
+    input: expand(f"{OUT}/recovery/rep{{rep}}.csv", rep=REPS)
+    output: f"{OUT}/results/recovery.csv"
+    run:
+        R("recovery.R", output[0], *input, log=f"{OUT}/logs/recovery.log")
+
+rule figures:
+    input: data=rules.simulate.output.data, est=rules.fit.output, rec=rules.recovery.output
+    output: f"{OUT}/figures/data.png", f"{OUT}/figures/estimates.png"
+    run:
+        R("figures.R", input.data, input.est[0], input.rec[0], f"{OUT}/figures", log=f"{OUT}/logs/figures.log")
+
+rule report:
+    input: est=rules.fit.output, rec=rules.recovery.output, figs=rules.figures.output
+    output: f"{OUT}/report.html"
+    run:
+        rv = subprocess.run([config["rscript"], "-e", "cat(R.version.string)"], capture_output=True, text=True).stdout.strip()
+        report.write(output[0], input.est[0], input.rec[0], list(input.figs), f"{OUT}/logs/simulate.log", f"{OUT}/logs/fit.log", config, rv)
+        print(f"\nReport: {output[0]}\n")

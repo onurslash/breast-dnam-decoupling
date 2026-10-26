@@ -1,0 +1,8 @@
+# Demo settings. rscript: "Rscript" works when R is on the PATH; otherwise give the full path,
+# e.g. "C:/Program Files/R/R-4.6.1/bin/Rscript.exe".
+rscript: "Rscript"
+women: 200          # simulated women per data set
+seed: 1923
+replicates: 20      # data sets for the parameter-recovery check
+bootstrap: 0        # woman-level bootstrap replicates for the main data set (0 = delta-method intervals only)
+out: "demo_out"     # relative to the repository root

@@ -1,0 +1,13 @@
+cff-version: 1.2.0
+message: "If you use this code or the derived data, please cite this repository. The reference of the accompanying article will be added on publication."
+title: "breast-dnam-decoupling: paired mixture location-scale model for tumour and benign DNA methylation age"
+type: software
+authors:
+  - family-names: "Öztornacı"
+    given-names: "R. Onur"
+    affiliation: "Department of Biostatistics and Medical Informatics, Faculty of Medicine, Gaziantep University"
+version: 1.2.0
+date-released: 2026-10-26
+license: MIT
+repository-code: "https://github.com/onurslash/breast-dnam-decoupling"
+keywords: [DNA methylation, epigenetic clock, breast cancer, tumour purity, mixed model, location-scale model]
