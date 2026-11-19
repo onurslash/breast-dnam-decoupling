@@ -9,6 +9,8 @@
 ##                   "pow"  sT^2 * p^(2*kap) * exp(2*th*A)    (kap = dilution exponent: 1 = SD proportional to purity)
 ##                   "age"  sT^2 * exp(2*th*A);  "const" sT^2
 ##                   spec$zvar = TRUE multiplies s_i^2 by exp(2*Z_i*v): tumour covariates (subtype) in the variance
+##     spec$tme = TRUE adds (1 - p)*(c0 + c1*A): the non-malignant fraction of the tumour may deviate from the benign
+##                   line (lambda_tme = 1 + c1/b); spec$lambda_tme fixes lambda_tme (sensitivity analysis), c0 stays free
 ## A = (age - 55)/10; LP scale (Horvath: 1 LP = 21 years above age 20).
 ## Likelihood, closed form, as p(N_i) p(T_i | N_i):
 ##   N_i (m samples, compound symmetric): within-woman SS/se^2 + m*rbar^2/(se^2 + m*su^2)
@@ -44,8 +46,11 @@ jm_mean_B <- function(P, X) {
 jm_mean_T <- function(P, X, spec) {
   A <- X$T$A; p <- X$T$p; Z <- X$T$Z
   zt <- if (!is.null(Z) && ncol(Z)) drop(Z %*% unlist(P[paste0("z", seq_len(ncol(Z)))])) else 0
-  P$a + P$b * A + if (spec$purity) p * (P$g0 + P$g1 * A + zt) else P$t0 + P$t1 * A + zt
+  mu <- P$a + P$b * A + if (spec$purity) p * (P$g0 + P$g1 * A + zt) else P$t0 + P$t1 * A + zt
+  if (isTRUE(spec$tme)) mu <- mu + (1 - p) * (P$c0 + jm_c1(P, spec) * A)
+  mu
 }
+jm_c1 <- function(P, spec) if (is.null(spec$lambda_tme)) P$c1 else P$b * (spec$lambda_tme - 1)
 jm_rho <- function(P, X, spec) if (spec$rho == "mix") 1 - X$T$p * (1 - P$h) else rep(P$rho, length(X$T$A))
 jm_s2 <- function(P, X, spec) {
   A <- X$T$A; p <- X$T$p
@@ -85,6 +90,7 @@ jm_start <- function(X, spec) {
   if (ncol(B$Z)) p <- c(p, setNames(cb[-(1:2)], paste0("d", seq_len(ncol(B$Z)))))
   p <- c(p, if (spec$purity) c(g0 = g[1], g1 = g[2]) else c(t0 = g[1], t1 = g[2]))
   if (ncol(Zt)) p <- c(p, setNames(g[-(1:2)], paste0("z", seq_len(ncol(Zt)))))
+  if (isTRUE(spec$tme)) p <- c(p, c0 = 0, if (is.null(spec$lambda_tme)) c(c1 = 0))
   p <- c(p, lsu = 0.5 * log(0.6 * vN))
   if (is.na(spec$R)) p <- c(p, lse = 0.5 * log(0.4 * vN))
   p <- c(p, if (spec$rho == "mix") c(h = 0.5) else c(rho = 0.3))
@@ -150,6 +156,9 @@ jm_derived <- function(p, X, spec, Va = var(X$T$A)) {
     cv <- function(x) mean((A - mean(A)) * (x - mean(x)))
     out <- c(out, bulk_from_slope = P$g1 * cv(pr * A) / k, bulk_from_purity_age = P$g0 * cv(pr) / k,
              bulk_from_covariate_age = cv(pr * Zt) / k)
+    if (isTRUE(spec$tme)) { c1 <- jm_c1(P, spec)
+      out <- c(out, lambda_tme = 1 + c1 / P$b, tme_offset55_years = YR * P$c0,
+               bulk_from_tme = (P$c0 * cv(1 - pr) + c1 * cv((1 - pr) * A)) / k) }
   }
   if (spec$rho == "mix") out <- c(out, h = P$h) else out <- c(out, rho = P$rho)
   if (spec$disp == "mix") out <- c(out, sM_years = YR * exp(P$lsM), s0_years = YR * exp(P$ls0),
@@ -225,4 +234,13 @@ jm_boot <- function(X, spec, fit, B = 1000, seed = 1923L, R = NULL) {
     c(list(rep = b), as.list(jm_derived(f$par, Xb, s)))
   }
   rbindlist(lapply(seq_len(B), one))
+}
+
+## Tumour-only location-scale model, for cohorts without benign samples: mean (1, A, p, pA[, p NL]) as in the tumour
+## equation, log variance 2 kappa log p + 2 theta A. Profile likelihood over (kappa, theta); returns kappa.
+tumour_kappa <- function(y, A, p, NL = NULL) {
+  X <- cbind(1, A, p, p * A, if (length(unique(NL)) > 1) p * NL); lp <- log(p); n <- length(y)
+  nll <- function(th) { lv <- 2 * th[1] * lp + 2 * th[2] * A; r <- lm.wfit(X, y, exp(-(lv - mean(lv))))$residuals
+    0.5 * (sum(lv) + n * log(mean(r^2 * exp(-lv)))) }
+  optim(c(0.5, 0), nll, method = "L-BFGS-B", lower = c(-6, -3), upper = c(10, 3))$par[1]
 }

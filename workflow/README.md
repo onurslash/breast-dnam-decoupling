@@ -52,3 +52,17 @@ python -m snakemake --cores 4 --force-use-threads        # run (Windows)
 An interrupted run continues with the same command and reuses completed steps. Logs are written to
 `<run directory>/logs/`; use a new, empty run directory for a fresh run. Every comparison should report `identical` or
 `equal within tolerance`; inspect any `CHECK` before claiming reproduction.
+
+## Inputs of the sensitivity analyses
+
+Two scripts build the per-sample tables used by `analysis/07_sensitivity.R`; like the wrapper, they need data that are not
+in this repository.
+
+- `scripts/null_lp.py` reads the full TCGA-BRCA 450K beta matrix (UCSC Xena, `TCGA.BRCA.sampleMap/HumanMethylation450`)
+  and writes the 600 null linear predictors, their CpG sets and the epiTOC2 CpG betas (Python 3 with NumPy, about one
+  minute and 1 GB of disk).
+- `scripts/sensitivity_inputs.R` reads the 353-CpG beta tables of both cohorts, the GEO metadata of GSE287331, the clock
+  reference values, the cBioPortal files of `brca_tcga_pan_can_atlas_2018` (`data_cna_hg19.seg`,
+  `data_mrna_seq_v2_rsem.txt`), the TCGA clinical matrix and the HM450 hg19 manifest, and writes
+  `data/tcga_brca_sensitivity.csv`, `data/gse287331_sensitivity.csv`, `data/tcga_null_lp.csv.gz` and
+  `data/clock_cpgs_missing.csv`. It first checks that it reproduces the shipped Horvath LPs exactly.

@@ -1,0 +1,3 @@
+cohort,samples,with_gap,cells,median,max
+TCGA-BRCA,883,22,27,0,3
+GSE287331,446,337,939,2,10

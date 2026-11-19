@@ -12,7 +12,7 @@ are needed.
 | | What it does | Needs | Time |
 |---|---|---|---|
 | [Demo](#demo) | Simulates data from the model, fits it and writes an HTML report | R, Snakemake | about 1 min |
-| [Reproduce](#reproducing-the-results) | Rebuilds all tables, figures and numbers from `data/` | R | about 20 min |
+| [Reproduce](#reproducing-the-results) | Rebuilds all tables, figures and numbers from `data/` | R | about 45 min |
 | [Your data](#using-the-model-on-your-own-data) | Fits the model to your own paired samples | R | seconds |
 
 ## Contents
@@ -146,7 +146,7 @@ Only R is needed. From the repository root:
 |---|---|---|
 | `Rscript tests/test_model.R` | unit tests of the model code | seconds |
 | `QUICK=1 Rscript run_all.R` | smoke test with few replicates, written to `results_quick/` | about 1 min |
-| `Rscript run_all.R` | full analysis, written to `results/` | about 20 min on one core |
+| `Rscript run_all.R` | full analysis, written to `results/` | about 45 min on one core |
 
 In PowerShell, set the switch with `$env:QUICK = "1"; Rscript run_all.R; Remove-Item Env:QUICK`.
 
@@ -156,7 +156,8 @@ numerical optimisation can differ in the last digit. QUICK runs never touch `res
 reported ones.
 
 Random number streams derive from `SEED = 1923` in `R/config.R` (`SEED + 1` for the TCGA-BRCA bootstrap that draws R
-from GSE287331, `SEED + 2` for the paired bootstrap of the tumour covariate models). Figures use the Cairo PNG device and
+from GSE287331 and for the model with a separate age line for the non-malignant cells, `SEED + 2` for the paired
+bootstrap of the tumour covariate models). The null predictors were drawn with NumPy `default_rng(1923)`. Figures use the Cairo PNG device and
 the DejaVu Sans font (another font is substituted if it is missing); run R in a UTF-8 locale, the default on Windows since
 R 4.2, so that λ and κ render.
 
@@ -164,13 +165,20 @@ R 4.2, so that λ and κ render.
 
 | Item | Script (`analysis/`) | Output in `results/` |
 |---|---|---|
-| Table 1 | `01_descriptive.R` | `table1_descriptive.csv` |
-| Table 2 | `02_joint_gse.R`, `03_joint_tcga.R` | `gse_joint_main.csv`, `tcga_joint_main_CPE.csv`, `tcga_joint_main_ABSOLUTE.csv` |
-| Table 3 | `03_joint_tcga.R` | `tcga_joint_grid.csv` (rows with `R` = 0.492), `tcga_subtype_variance.csv` |
-| Table 4 | `03_joint_tcga.R` | `tcga_covariate_models.csv`, `tcga_covariate_effects.csv`, `tcga_covariate_reduction.csv` |
+| Table 1, Figure 1, sample flow (Section 2.1) | `07_sensitivity.R` | `sens_parameters.csv`, `figures/en_fig_model.png`, `sens_sample_flow.csv` |
+| Table 2 | `01_descriptive.R` | `table1_descriptive.csv` |
+| Table 3 | `02_joint_gse.R`, `03_joint_tcga.R` | `gse_joint_main.csv`, `tcga_joint_main_CPE.csv`, `tcga_joint_main_ABSOLUTE.csv` |
+| Table 4 | `03_joint_tcga.R` | `tcga_joint_grid.csv` (rows with `R` = 0.492), `tcga_subtype_variance.csv` |
+| Table 5 | `03_joint_tcga.R`, `07_sensitivity.R` | `tcga_covariate_models.csv`, `tcga_covariate_effects.csv`, `tcga_covariate_reduction.csv`, `sens_proliferation.csv`, `sens_proliferation_correlations.csv` |
 | Table S1 | `01_descriptive.R` | `tableS1_multiclock.csv` |
 | Table S2, purity-error simulation | `04_identifiability.R` | `identifiability.csv`, `purity_error.csv` |
-| Figures 1–5, S1 | `06_figures.R` | `figures/en_fig1.png` … `figures/en_figS1.png` (`tr_*.png`: same figures, Turkish labels) |
+| Table S3: clock CpGs without measured values | none (shipped table) | `data/clock_cpgs_missing.csv` |
+| Table S4, Figure S3: separate age line for the non-malignant cells, fixed λ_TME, high-purity tumours | `07_sensitivity.R` | `sens_tme.csv`, `sens_tme_grid.csv`, `sens_high_purity.csv`, `figures/en_figS_tme.png` |
+| Table S5: copy number at the clock CpGs, refilled gaps | `07_sensitivity.R` | `sens_copy_number.csv`, `sens_copy_number_component.csv`, `sens_fill_counts.csv`, `sens_fill_sensitivity.csv` |
+| Table S6, Figure S2: null predictors from non-clock CpGs | `07_sensitivity.R` | `sens_null_lp.csv`, `sens_null_summary.csv`, `figures/en_figS_null.png` |
+| Table S7: level at age 55 by reference, harmonised CpGs and ER status | `07_sensitivity.R` | `sens_level55.csv`, `sens_level55_gap.csv`, `sens_er_composition.csv` |
+| Table S8: Shapley shares across the 40 specifications | `07_sensitivity.R` | `sens_shapley_grid.csv`, `sens_shapley_ranges.csv` |
+| Figures 2–6, S1 | `06_figures.R` | `figures/en_fig1.png` … `figures/en_fig5.png` (Figures 2–6), `figures/en_figS1.png` (`tr_*.png`: same figures, Turkish labels) |
 | Bulk slopes, preprocessing, observed sign changes | `01_descriptive.R` | `tcga_bulk_slopes.csv`, `preprocessing_levels.csv`, `signflip_observed.csv` |
 | Same-batch reliability | `02_joint_gse.R` | `gse_joint_samebatch.csv` |
 | Two-stage λ, sensitivity to R, subtype-specific dispersion, both purity estimates in the same tumours | `03_joint_tcga.R` | `tcga_two_stage_lambda.csv`, `tcga_joint_grid.csv`, `tcga_subtype_variance.csv`, `tcga_same_tumours.csv` |
@@ -188,7 +196,7 @@ Column conventions:
   proportional fall in E[Var(ε_i)] relative to the subtype-only model, with paired bootstrap limits, the number of
   replicates in which both fits converged (`valid`) and the likelihood-ratio p value (`lrt_p`).
 
-Descriptive statistics (Table 1) are computed on the LP scale multiplied by 21, like the model. Inverse-transformed DNAm
+Descriptive statistics (Table 2) are computed on the LP scale multiplied by 21, like the model. Inverse-transformed DNAm
 age gives the same values except for one GSE287331 tumour with DNAm age below 20 years, which moves the GSE287331 tumour
 slope from 5.062 to 5.066 years per decade.
 
@@ -220,6 +228,21 @@ Input, one row per sample:
 
 From DNAm age in years, LP = (DNAm age − 20)/21 above 20 years and log(DNAm age + 1) − log(21) below. Estimates are
 converted back to years with `YR = 21`.
+
+To repeat the paper's analyses in another cohort with one command:
+
+```bash
+Rscript fit_cohort.R my_cohort.csv            # writes my_cohort_fit.csv
+Rscript fit_cohort.R example/example_data.csv  # the simulated example
+```
+
+The input has the columns above (`lp` may be replaced by `dnam_age` in years; `purity` and `NL` are optional). The
+script fits what the cohort allows: the paired descriptive statistics when women have a tumour and a benign sample, the
+joint model when tumours have a purity estimate and benign samples exist (R is estimated when some women have two or
+more benign samples and otherwise fixed at 0.49, the GSE287331 estimate, or at a value given as the third argument),
+and the tumour-only purity exponent κ when tumours have a purity estimate, with or without benign samples. A purity
+estimate that does not come from the methylation data (copy number, sequencing) gives the cleaner test of κ.
+Intervals come from 1,000 woman-level bootstrap replicates.
 
 | `spec` option | Values |
 |---|---|
@@ -255,27 +278,31 @@ in the same way (π_i × covariate), so their coefficients are effects at full p
 ## Repository layout
 
 ```
-run_all.R                     runs analysis/00-06 in order and writes results/sessionInfo.txt
+run_all.R                     runs analysis/00-07 in order and writes results/sessionInfo.txt
+fit_cohort.R                  repeats the analyses in another cohort (see Using the model on your own data)
 R/config.R                    seed, numbers of bootstrap and simulation replicates, QUICK switch
 R/jm_model.R                  joint model: data preparation, likelihood, fit, derived quantities, delta method,
                               simulation, woman-level bootstrap
 R/descriptive.R               paired descriptive statistics, HC3 intervals, Horvath inverse transformation
 R/figures.R                   base-R figures
+R/figures_sensitivity.R       model schematic, null predictors, non-malignant-cell sensitivity
 analysis/00_data.R            loads the shipped tables
-analysis/01_descriptive.R     Table 1, Table S1, preprocessing check, observed sign changes, bulk slopes
+analysis/01_descriptive.R     Table 2, Table S1, preprocessing check, observed sign changes, bulk slopes
 analysis/02_joint_gse.R       GSE287331 joint model, same-batch sensitivity
 analysis/03_joint_tcga.R      TCGA-BRCA specification grid, main fits (CPE, ABSOLUTE), subtype-specific dispersion,
                               both purity estimates in the same tumours, tumour covariate models, two-stage estimator
 analysis/04_identifiability.R parameter recovery in data simulated from the fitted models; classical error in purity
 analysis/05_model_checks.R    benign residual agreement, predicted sign changes, dispersion by purity fifths,
                               standardised residuals, refit without |z| > 3
-analysis/06_figures.R         Figures 1-5 and S1
+analysis/06_figures.R         Figures 2-6 and S1
+analysis/07_sensitivity.R     sensitivity analyses, parameter table and model schematic (see the table above)
 data/                         derived per-sample tables (see data/README.md)
 results/                      output of the reference run
 demo/                         one-minute Snakemake demo on simulated data (see demo/README.md)
 example/                      simulated example data, its generating script and a fitting example
 tests/test_model.R            likelihood against a brute-force multivariate normal, Shapley efficiency,
-                              parameter recovery, HC3 identity, Horvath inverse transformation
+                              parameter recovery, HC3 identity, Horvath inverse transformation,
+                              tumour-only purity exponent
 workflow/                     optional wrapper around the author's local upstream project (see workflow/README.md)
 ```
 

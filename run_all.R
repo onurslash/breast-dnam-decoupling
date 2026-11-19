@@ -1,5 +1,5 @@
 ## Reproduce every table, figure and number of the paper from the shipped per-sample tables.
-##   Rscript run_all.R            full run (about 20 min on one core)
+##   Rscript run_all.R            full run (about 45 min on one core)
 ##   QUICK=1 Rscript run_all.R    smoke test with few bootstrap and simulation replicates
 suppressMessages(library(data.table))
 source("R/config.R"); source("R/jm_model.R"); source("R/descriptive.R"); source("R/figures.R")

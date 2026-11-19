@@ -1,0 +1,9 @@
+set,variable,min,max,largest_in
+all 40,shapley_slope,0.100060073112326,0.167060096018737,0
+all 40,shapley_structured,0.00388926904605916,0.304362007673621,0
+all 40,shapley_unexplained,0.256431434614467,0.88462346474786,38
+all 40,shapley_woman,-0.0529226943677282,0.377024271614792,2
+purity-scaled dispersion (20),shapley_slope,0.137247468175685,0.167060096018737,0
+purity-scaled dispersion (20),shapley_structured,0.00388926904605916,0.304362007673621,0
+purity-scaled dispersion (20),shapley_unexplained,0.465291533808926,0.88462346474786,20
+purity-scaled dispersion (20),shapley_woman,-0.0529226943677282,0.215143802478209,0

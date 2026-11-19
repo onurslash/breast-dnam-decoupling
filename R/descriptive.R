@@ -44,5 +44,6 @@ paired_table <- function(w, B, seed, k = YR) {
   out[]
 }
 
-## Horvath inverse age transformation (LP -> years).
+## Horvath inverse age transformation (LP -> years) and its forward form (years -> LP).
 horvath_years <- function(lp) ifelse(lp > 0, 21 * lp + 20, 21 * exp(lp) - 1)
+horvath_lp <- function(age) ifelse(age <= 20, log(age + 1) - log(21), (age - 20) / 21)

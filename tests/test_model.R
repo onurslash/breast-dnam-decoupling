@@ -20,12 +20,15 @@ mvn_nll <- function(p, X, spec) {
 for (spec in list(list(purity = TRUE, rho = "const", disp = "pow", R = NA),
                   list(purity = TRUE, rho = "mix", disp = "mix", R = 0.5),
                   list(purity = FALSE, rho = "const", disp = "age", R = NA),
-                  list(purity = TRUE, rho = "const", disp = "pow", R = NA, zvar = TRUE))) {
+                  list(purity = TRUE, rho = "const", disp = "pow", R = NA, zvar = TRUE),
+                  list(purity = TRUE, rho = "const", disp = "pow", R = NA, tme = TRUE),
+                  list(purity = TRUE, rho = "const", disp = "pow", R = 0.5, tme = TRUE, lambda_tme = 0.5))) {
   X <- jm_prep(d, regions = c("CUB", "OQ"), purity = if (spec$purity) "purity", zt = "NL")
   p <- jm_start(X, spec); p <- p + rnorm(length(p), 0, 0.1)
   ok(abs(jm_nll(p, X, spec) - mvn_nll(p, X, spec)) < 1e-8,
      sprintf("closed-form likelihood = MVN density (rho %s, dispersion %s%s, R %s)", spec$rho, spec$disp,
-             if (isTRUE(spec$zvar)) " + subtype" else "", spec$R))
+             paste0(if (isTRUE(spec$zvar)) " + subtype" else "", if (isTRUE(spec$tme)) " + non-malignant line" else "",
+                    if (!is.null(spec$lambda_tme)) " (fixed)" else ""), spec$R))
 }
 
 ## 2. Shapley values: additive game returns its components; the four shares sum to one.
@@ -36,6 +39,9 @@ dv <- jm_derived(truth, X, spec)
 ok(abs(sum(dv[grep("^shapley_", names(dv))]) - 1) < 1e-12, "Shapley shares sum to one")
 ok(abs(1 + sum(dv[grep("^bulk_from_", names(dv))]) - dv[["bulk_slope_ratio"]]) < 1e-12,
    "bulk slope ratio = 1 + slope + purity-age + covariate-age terms")
+st <- modifyList(spec, list(tme = TRUE)); dt <- jm_derived(c(truth, c0 = 0.1, c1 = -0.05), X, st)
+ok(abs(1 + sum(dt[grep("^bulk_from_", names(dt))]) - dt[["bulk_slope_ratio"]]) < 1e-12 &&
+   abs(dt[["lambda_tme"]] - (1 - 0.05 / truth[["b"]])) < 1e-12, "same identity with a separate line for the non-malignant cells")
 
 ## 3. Parameter recovery in a large simulated data set (example design repeated 10 times; 2000 women).
 big <- rbindlist(lapply(1:10, function(r) copy(d)[, patient := paste0(patient, "_", r)]))
@@ -54,4 +60,8 @@ ok(isTRUE(all.equal(hc3(Xr, yr)$se, unname(sqrt(colSums(loo^2))))), "HC3 = jackk
 ## 5. Horvath inverse transformation: continuous at LP = 0 and inverse of the forward transformation.
 F  <- function(age) ifelse(age <= 20, log(age + 1) - log(21), (age - 20) / 21)
 ok(isTRUE(all.equal(horvath_years(F(c(0, 5, 20, 45, 90))), c(0, 5, 20, 45, 90))), "Horvath inverse transformation")
+## 6. The tumour-only purity exponent (fit_cohort.R, null predictors) recovers kappa from simulated tumours.
+n6 <- 4000; A6 <- rnorm(n6); p6 <- runif(n6, 0.2, 1); NL6 <- rbinom(n6, 1, 0.3)
+y6 <- 1 + 0.3 * A6 + p6 * (0.5 - 0.2 * A6 - NL6) + rnorm(n6, sd = 0.4 * p6 * exp(0.1 * A6))
+ok(abs(tumour_kappa(y6, A6, p6, NL6) - 1) < 0.1, "tumour-only purity exponent recovered (true kappa = 1)")
 cat("all checks passed\n")
