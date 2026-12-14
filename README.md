@@ -6,7 +6,7 @@
 
 A paired mixture location–scale model for DNA methylation (DNAm) age in breast tumours and matched benign breast tissue.
 This repository contains the model code, the derived per-sample data from TCGA-BRCA and GEO GSE287331, and the scripts
-that reproduce every table, figure and number of the accompanying manuscript (under review). No methylation beta values
+that reproduce every table, figure and number of the [accompanying article](https://doi.org/10.3390/biology15242307). No methylation beta values
 are needed.
 
 | | What it does | Needs | Time |
@@ -329,5 +329,6 @@ open-access data (TCGA-BRCA through UCSC Xena and cBioPortal; GEO GSE287331), an
 redistributed.
 
 The code is released under the MIT license (see `LICENSE`). If you use the code or the derived data, please cite this
-repository (`CITATION.cff`) and the original data sources listed in `data/README.md`. The reference to the accompanying
-article will be added on publication.
+repository (`CITATION.cff`) and the original data sources listed in `data/README.md`.
+
+**Article:** Öztornacı, R. O. (2026). Purity-Dependent Epigenetic Heterogeneity Weakens the Link Between DNA Methylation Age and Chronological Age in Breast Cancer. *Biology*, 15(24), 2307. [doi:10.3390/biology15242307](https://doi.org/10.3390/biology15242307).

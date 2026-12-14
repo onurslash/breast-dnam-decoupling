@@ -1,5 +1,5 @@
 cff-version: 1.2.0
-message: "If you use this code or the derived data, please cite this repository. The reference of the accompanying article will be added on publication."
+message: "If you use this code or the derived data, please cite this repository. See the preferred citation for the accompanying article."
 title: "breast-dnam-decoupling: paired mixture location-scale model for tumour and benign DNA methylation age"
 type: software
 authors:
@@ -11,3 +11,16 @@ date-released: 2026-10-26
 license: MIT
 repository-code: "https://github.com/onurslash/breast-dnam-decoupling"
 keywords: [DNA methylation, epigenetic clock, breast cancer, tumour purity, mixed model, location-scale model]
+
+preferred-citation:
+  type: article
+  authors:
+    - family-names: "Öztornacı"
+      given-names: "Ragıp Onur"
+  title: "Purity-Dependent Epigenetic Heterogeneity Weakens the Link Between DNA Methylation Age and Chronological Age in Breast Cancer"
+  journal: "Biology"
+  year: 2026
+  month: 12
+  volume: 15
+  issue: 24
+  doi: "10.3390/biology15242307"
